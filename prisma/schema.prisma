@@ -1,0 +1,623 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum FinancialEntryType {
+  REVENUE
+  EXPENSE
+}
+
+enum TransactionType {
+  RECEITA
+  DESPESA
+  INVESTIMENTO
+}
+
+enum StockMovementType {
+  IN
+  OUT
+}
+
+enum InventoryCategory {
+  SEMENTES
+  FERTILIZANTES
+  DEFENSIVOS
+  COMBUSTIVEIS
+  LUBRIFICANTES
+  PECAS
+  EQUIPAMENTOS
+  FERRAMENTAS
+  EPIS
+  EMBALAGENS
+  PRODUCAO_COLHIDA
+  OUTROS
+}
+
+enum InventoryMovementType {
+  ENTRADA
+  SAIDA
+  CONSUMO
+  PERDA
+  AJUSTE
+}
+
+enum ShipmentStatus {
+  PLANNED
+  IN_TRANSIT
+  DELIVERED
+  DELAYED
+  CANCELED
+}
+
+enum CropStatus {
+  PLANTADO
+  EM_CRESCIMENTO
+  COLHIDO
+  CANCELADO
+}
+
+enum EmployeeStatus {
+  ATIVO
+  INATIVO
+  AFASTADO
+  DEMITIDO
+}
+
+enum AttendanceStatus {
+  PRESENTE
+  AUSENTE
+  ATRASADO
+  JUSTIFICADO
+}
+
+enum TeamAssignmentStatus {
+  PLANEJADA
+  EM_CAMPO
+  CONCLUIDA
+  CANCELADA
+  ATRASADA
+}
+
+enum MachineStatus {
+  OPERACIONAL
+  MANUTENCAO
+  EM_REPARO
+  PARADA
+  VENDIDA
+}
+
+enum MachineType {
+  TRATOR
+  COLHEITADEIRA
+  PULVERIZADOR
+  PLANTADEIRA
+  CAMINHAO
+  CARRETA
+  PA_CARREGADEIRA
+  IMPLEMENTO
+  IRRIGACAO
+  VEICULO_APOIO
+  OUTRO
+}
+
+enum MaintenanceType {
+  PREVENTIVA
+  CORRETIVA
+  REVISAO
+  TROCA_OLEO
+  TROCA_PECA
+  REPARO_EMERGENCIAL
+  OUTRO
+}
+
+enum FieldStatus {
+  ATIVO
+  EM_PREPARO
+  INATIVO
+  EM_DESCANSO
+  PROBLEMA
+}
+
+enum WeatherRiskLevel {
+  BAIXO
+  MEDIO
+  ALTO
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  farmProfile           FarmProfile?
+  financialEntries      FinancialEntry[]
+  transactions          Transaction[]
+  stockMovements        StockMovement[]
+  inventoryItems        InventoryItem[]
+  inventoryMovements    InventoryMovement[]
+  shipments             Shipment[]
+  crops                 Crop[]
+  employees             Employee[]
+  employeeAttendances   EmployeeAttendance[]
+  teamAssignments       TeamAssignment[]
+  employeeSalaryHistory EmployeeSalaryHistory[]
+  machines              Machine[]
+  machineMaintenances   MachineMaintenance[]
+  machineFuelLogs       MachineFuelLog[]
+  machineHourMeterLogs  MachineHourMeterLog[]
+  weatherSnapshots      WeatherSnapshot[]
+  farm                  Farm?
+}
+
+model FarmProfile {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  farmName               String
+  responsible            String
+  phone                  String
+  operationType          String
+  totalArea              Float
+  productiveArea         Float
+  mainCrop               String
+  productivityPerHectare Float
+  pricePerUnit           Float
+  estimatedCosts         Float
+  initialStock           Float
+  machines               Int
+  loadCapacity           Float
+  monthlyVolume          Float
+  city                   String
+  state                  String
+  notes                  String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Farm {
+  id             String   @id @default(cuid())
+  name           String
+  owner          String
+  city           String
+  state          String
+  totalArea      Float
+  productionType String?
+  coordinates    String?
+  notes          String?
+
+  fields Field[]
+
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([city])
+  @@index([state])
+}
+
+model Field {
+  id     String @id @default(cuid())
+  farmId String
+  farm   Farm   @relation(fields: [farmId], references: [id], onDelete: Cascade)
+
+  name                 String
+  area                 Float
+  soilType             String?
+  currentCrop          String?
+  expectedProductivity Float?
+  status               FieldStatus @default(ATIVO)
+  coordinates          String?
+  notes                String?
+
+  crops              Crop[]
+  transactions       Transaction[]
+  inventoryMovements InventoryMovement[]
+  maintenances       MachineMaintenance[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([farmId])
+  @@index([status])
+  @@index([currentCrop])
+}
+
+model FinancialEntry {
+  id          String             @id @default(cuid())
+  userId      String
+  type        FinancialEntryType
+  description String
+  category    String
+  amount      Float
+  date        DateTime
+  createdAt   DateTime           @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+}
+
+model Transaction {
+  id          String          @id @default(cuid())
+  description String
+  amount      Float
+  category    String
+  type        TransactionType
+  notes       String?
+  date        DateTime
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  fieldId String?
+  field   Field?  @relation(fields: [fieldId], references: [id], onDelete: SetNull)
+
+  @@index([userId, date])
+  @@index([userId, type])
+  @@index([userId, category])
+  @@index([fieldId])
+}
+
+model StockMovement {
+  id          String            @id @default(cuid())
+  userId      String
+  type        StockMovementType
+  description String
+  quantity    Float
+  date        DateTime
+  createdAt   DateTime          @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+}
+
+model InventoryItem {
+  id             String            @id @default(cuid())
+  name           String
+  category       InventoryCategory
+  unit           String
+  quantity       Float             @default(0)
+  minimumStock   Float             @default(0)
+  unitCost       Float             @default(0)
+  supplier       String?
+  expirationDate DateTime?
+  location       String?
+  sku            String?
+  notes          String?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  userId    String
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movements InventoryMovement[]
+
+  @@index([userId, category])
+  @@index([userId, expirationDate])
+  @@index([userId, sku])
+  @@index([userId, name])
+}
+
+model InventoryMovement {
+  id                  String                @id @default(cuid())
+  itemId              String
+  item                InventoryItem         @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  type                InventoryMovementType
+  quantity            Float
+  unitCost            Float?
+  responsible         String?
+  originOrDestination String?
+  reason              String?
+  notes               String?
+  balanceAfter        Float?
+  occurredAt          DateTime              @default(now())
+  createdAt           DateTime              @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  fieldId String?
+  field   Field?  @relation(fields: [fieldId], references: [id], onDelete: SetNull)
+
+  @@index([userId, itemId])
+  @@index([userId, type])
+  @@index([userId, occurredAt])
+  @@index([userId, createdAt])
+  @@index([fieldId])
+}
+
+model Shipment {
+  id          String         @id @default(cuid())
+  userId      String
+  origin      String
+  destination String
+  carrier     String
+  status      ShipmentStatus
+  volume      Float
+  freightCost Float
+  date        DateTime
+  createdAt   DateTime       @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+}
+
+model Crop {
+  id                  String     @id @default(cuid())
+  name                String
+  variety             String?
+  plantedArea         Float
+  plantingDate        DateTime
+  expectedHarvestDate DateTime
+  expectedProduction  Float
+  harvestedProduction Float      @default(0)
+  status              CropStatus @default(PLANTADO)
+  notes               String?
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  fieldId String?
+  field   Field?  @relation(fields: [fieldId], references: [id], onDelete: SetNull)
+
+  @@index([userId, status])
+  @@index([userId, plantingDate])
+  @@index([userId, expectedHarvestDate])
+  @@index([userId, name])
+  @@index([fieldId])
+}
+
+model Employee {
+  id               String         @id @default(cuid())
+  fullName         String
+  cpf              String         @unique
+  phone            String
+  email            String?
+  role             String
+  department       String?
+  salary           Float          @default(0)
+  status           EmployeeStatus @default(ATIVO)
+  admissionDate    DateTime
+  address          String?
+  emergencyContact String?
+  notes            String?
+
+  attendances   EmployeeAttendance[]
+  assignments   TeamAssignmentMember[]
+  salaryHistory EmployeeSalaryHistory[]
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, status])
+  @@index([userId, role])
+  @@index([userId, department])
+  @@index([userId, fullName])
+}
+
+model EmployeeAttendance {
+  id         String   @id @default(cuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  date     DateTime
+  status   AttendanceStatus
+  checkIn  DateTime?
+  checkOut DateTime?
+  notes    String?
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([employeeId, date])
+  @@index([userId, employeeId])
+  @@index([userId, date])
+  @@index([userId, status])
+}
+
+model TeamAssignment {
+  id        String               @id @default(cuid())
+  activity  String
+  location  String
+  date      DateTime
+  startTime DateTime?
+  endTime   DateTime?
+  transport String?
+  vehicle   String?
+  driver    String?
+  status    TeamAssignmentStatus @default(PLANEJADA)
+  notes     String?
+
+  members TeamAssignmentMember[]
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, date])
+  @@index([userId, status])
+  @@index([userId, activity])
+}
+
+model TeamAssignmentMember {
+  id           String         @id @default(cuid())
+  assignmentId String
+  assignment   TeamAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  roleInActivity String?
+
+  createdAt DateTime @default(now())
+
+  @@unique([assignmentId, employeeId])
+  @@index([employeeId])
+  @@index([assignmentId])
+}
+
+model EmployeeSalaryHistory {
+  id         String   @id @default(cuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  oldSalary Float
+  newSalary Float
+  reason    String?
+  changedAt DateTime @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, employeeId])
+  @@index([userId, changedAt])
+}
+
+model Machine {
+  id              String        @id @default(cuid())
+  name            String
+  type            MachineType
+  brand           String
+  model           String?
+  year            Int
+  identifier      String?
+  hourMeter       Float         @default(0)
+  fuelConsumption Float         @default(0)
+  operationalCost Float         @default(0)
+  nextMaintenance DateTime?
+  status          MachineStatus @default(OPERACIONAL)
+  notes           String?
+
+  maintenances  MachineMaintenance[]
+  fuelLogs      MachineFuelLog[]
+  hourMeterLogs MachineHourMeterLog[]
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, status])
+  @@index([userId, type])
+  @@index([userId, brand])
+  @@index([userId, nextMaintenance])
+  @@index([userId, name])
+}
+
+model MachineMaintenance {
+  id        String  @id @default(cuid())
+  machineId String
+  machine   Machine @relation(fields: [machineId], references: [id], onDelete: Cascade)
+
+  type         MaintenanceType
+  description  String?
+  cost         Float           @default(0)
+  performedAt  DateTime
+  nextReview   DateTime?
+  partsChanged String?
+  responsible  String?
+  hourMeter    Float?
+  notes        String?
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  fieldId String?
+  field   Field?  @relation(fields: [fieldId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+
+  @@index([userId, machineId])
+  @@index([userId, type])
+  @@index([userId, performedAt])
+  @@index([userId, nextReview])
+  @@index([fieldId])
+}
+
+model MachineFuelLog {
+  id        String  @id @default(cuid())
+  machineId String
+  machine   Machine @relation(fields: [machineId], references: [id], onDelete: Cascade)
+
+  date          DateTime
+  liters        Float
+  pricePerLiter Float
+  totalCost     Float
+  hourMeter     Float?
+  responsible   String?
+  notes         String?
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([userId, machineId])
+  @@index([userId, date])
+}
+
+model MachineHourMeterLog {
+  id        String  @id @default(cuid())
+  machineId String
+  machine   Machine @relation(fields: [machineId], references: [id], onDelete: Cascade)
+
+  previousValue Float
+  newValue      Float
+  date          DateTime
+  notes         String?
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([userId, machineId])
+  @@index([userId, date])
+}
+
+model WeatherSnapshot {
+  id        String   @id @default(cuid())
+  farmId    String?
+  location  String
+  latitude  Float?
+  longitude Float?
+  provider  String
+  rawData   Json
+  aiSummary Json?
+  riskLevel WeatherRiskLevel?
+  agroScore Int?
+  fetchedAt DateTime @default(now())
+
+  userId String?
+  user   User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([farmId])
+  @@index([userId])
+  @@index([fetchedAt])
+}
